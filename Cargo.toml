@@ -1,0 +1,31 @@
+[package]
+name = "beebwright"
+version = "1.0.0"
+edition = "2021"
+description = "A modern BBC Micro emulator with true-colour hi-res modes, synth sound and an enhancement layer"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "beebwright"
+path = "src/main.rs"
+
+[[bin]]
+name = "headless"
+path = "src/bin/headless.rs"
+
+[target.'cfg(windows)'.dependencies]
+winit = "0.30"
+softbuffer = "0.4"
+cpal = "0.15"
+arboard = { version = "3", default-features = false }
+rfd = "0.15"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+
+[profile.dev]
+opt-level = 2

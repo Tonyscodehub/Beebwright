@@ -1,0 +1,60 @@
+//! Headless runner for testing: headless <frames> [--paste TEXT]... [--mount file] [--key code] [--gfx n] --out file.ppm
+use beebwright::machine::Machine;
+use beebwright::video::{GfxMode, PaletteMode};
+use std::io::Write;
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let mut m = Machine::new(beebwright::MOS_ROM, beebwright::BASIC_ROM, 44100.0);
+    let mut out = String::from("out.ppm");
+    let mut wav: Option<String> = None;
+    let mut i = 1;
+    // script: sequence of actions
+    while i < args.len() {
+        match args[i].as_str() {
+            "--run" => { let n: usize = args[i + 1].parse().unwrap(); for _ in 0..n { m.run_frame(); } i += 2; }
+            "--paste" => { m.paste(&args[i + 1].replace("\\n", "\n")); i += 2; }
+            "--mount" => { let t = m.ext.mount(std::path::Path::new(&args[i + 1])); eprintln!("mount: {:?}", t); i += 2; }
+            "--host" => { m.ext.host_dir = args[i + 1].clone().into(); i += 2; }
+            "--shiftbreak" => { m.set_key(0x00, true); m.break_key(); for _ in 0..60 { m.run_frame(); } m.set_key(0x00, false); i += 1; }
+            "--break" => { m.break_key(); i += 1; }
+            "--gfx" => { m.opts.gfx = [GfxMode::Original, GfxMode::Sharp, GfxMode::Smooth, GfxMode::Crt, GfxMode::Glow][args[i + 1].parse::<usize>().unwrap()]; i += 2; }
+            "--pal" => { m.opts.palette = [PaletteMode::Classic, PaletteMode::Vivid, PaletteMode::Soft, PaletteMode::Custom][args[i + 1].parse::<usize>().unwrap()]; i += 2; }
+            "--key" => { let c = u8::from_str_radix(&args[i + 1], 16).unwrap(); m.set_key(c, true); for _ in 0..5 { m.run_frame(); } eprintln!("held: EC={:02X} ED={:02X} ifr={:02X} latch={:02X}", m.bus.peek(0xEC), m.bus.peek(0xED), m.bus.sysvia.ifr, m.bus.latch); m.set_key(c, false); i += 2; }
+            "--state" => { eprintln!("latch={:02X} ier={:02X} ifr={:02X} ddra={:02X} ora={:02X} pcr={:02X} keysA={}", m.bus.latch, m.bus.sysvia.ier, m.bus.sysvia.ifr, m.bus.sysvia.ddra, m.bus.sysvia.ora, m.bus.sysvia.pcr, m.bus.keys[4][1]); i += 1; }
+            "--bench" => { let n: usize = args[i + 1].parse().unwrap(); let t = std::time::Instant::now(); for _ in 0..n { m.run_frame(); let _ = m.screen(); } eprintln!("{} frames+render in {:?} ({:.2} ms/frame)", n, t.elapsed(), t.elapsed().as_secs_f64()*1000.0/n as f64); i += 2; }
+            "--vlog" => { let vs = m.bus.last_vstart.as_ref().unwrap(); eprintln!("crtc {:?} ctrl {:02X}", vs.crtc, vs.ula_ctrl); for e in m.bus.last_vlog.iter().filter(|e| e.1==1) { eprintln!("  t={} line={:.1} a={} v={:02X}", e.0, e.0 as f64/128.0, e.2, e.3); } i += 1; }
+            "--hold" => { let c = u8::from_str_radix(&args[i + 1], 16).unwrap(); let n: usize = args[i + 2].parse().unwrap(); m.set_key(c, true); for _ in 0..n { m.run_frame(); } m.set_key(c, false); m.run_frame(); i += 3; }
+            "--snap" => { let s = m.screen(); let mut f = std::fs::File::create(&args[i + 1]).unwrap(); write!(f, "P6\n{} {}\n255\n", s.w, s.h).unwrap(); let mut b = Vec::new(); for p in &s.px { b.push((p >> 16) as u8); b.push((p >> 8) as u8); b.push(*p as u8); } f.write_all(&b).unwrap(); i += 2; }
+            "--sw" => { if let Some(g) = m.ext.game.as_mut() { g.debug(&args[i + 1]); } i += 2; }
+            "--out" => { out = args[i + 1].clone(); i += 2; }
+            "--wav" => { wav = Some(args[i + 1].clone()); m.audio.clear(); i += 2; }
+            "--dump" => {
+                let a = u16::from_str_radix(&args[i + 1], 16).unwrap();
+                let s: Vec<String> = (0..16).map(|k| format!("{:02X}", m.bus.peek(a + k))).collect();
+                eprintln!("{:04X}: {}  pc={:04X}", a, s.join(" "), m.cpu.pc);
+                i += 2;
+            }
+            _ => { eprintln!("unknown arg {}", args[i]); i += 1; }
+        }
+    }
+    let s = m.screen();
+    let mut f = std::fs::File::create(&out).unwrap();
+    write!(f, "P6\n{} {}\n255\n", s.w, s.h).unwrap();
+    let mut buf = Vec::with_capacity(s.w * s.h * 3);
+    for p in &s.px { buf.push((p >> 16) as u8); buf.push((p >> 8) as u8); buf.push(*p as u8); }
+    f.write_all(&buf).unwrap();
+    eprintln!("screen {}x{} aspect {:.2}, modern={}, pc={:04X}", s.w, s.h, s.aspect, m.ext.modern.active, m.cpu.pc);
+    if let Some(w) = wav {
+        let data: Vec<i16> = m.audio.iter().map(|v| (v * 32767.0) as i16).collect();
+        let mut f = std::fs::File::create(w).unwrap();
+        let n = data.len() * 2;
+        f.write_all(b"RIFF").unwrap(); f.write_all(&(36 + n as u32).to_le_bytes()).unwrap(); f.write_all(b"WAVEfmt ").unwrap();
+        f.write_all(&16u32.to_le_bytes()).unwrap(); f.write_all(&1u16.to_le_bytes()).unwrap(); f.write_all(&2u16.to_le_bytes()).unwrap();
+        f.write_all(&44100u32.to_le_bytes()).unwrap(); f.write_all(&(44100u32 * 4).to_le_bytes()).unwrap(); f.write_all(&4u16.to_le_bytes()).unwrap(); f.write_all(&16u16.to_le_bytes()).unwrap();
+        f.write_all(b"data").unwrap(); f.write_all(&(n as u32).to_le_bytes()).unwrap();
+        for d in data { f.write_all(&d.to_le_bytes()).unwrap(); }
+        let peak = m.audio.iter().fold(0f32, |a, &b| a.max(b.abs()));
+        eprintln!("audio samples {} peak {:.3}", m.audio.len(), peak);
+    }
+}

@@ -1,0 +1,13 @@
+10 REM Beebwright Modern Synth demo
+20 PRINT "Modern Synth: 16 stereo voices"
+30 *VOICE 0,6,2,20,10,30,-40
+40 *VOICE 1,7,1,40,4,60,40
+50 *VOICE 2,2,1,10,12,10,0
+60 *PLAY 0 T120 O4 L4 C E G >C< G E C2
+70 *PLAY 1 T120 O5 L8 E G >C E< G >C E G C2
+80 *PLAY 2 T120 O2 L2 C G C G C1
+90 PRINT "SOUND works too: SOUND &2003,-15,pitch,duration"
+100 FOR P%=53 TO 101 STEP 4:SOUND &2003,-12,P%,2:NEXT
+110 PRINT "Classic SOUND still uses the SN76489:"
+120 ENVELOPE 1,1,0,0,0,0,0,0,126,-4,0,-2,126,90
+130 SOUND 1,1,53,40
