@@ -562,7 +562,9 @@ fn cockpit(g: &mut Game) {
     let planet = dirf(g.planet);
     let sys = g.sys().clone();
     if !g.in_witchspace {
-        g.canvas.planet(planet, g.planet_r, light, sys.seed as u32, sys.planet_hue, g.planet_rot);
+        // light the planet from where the sun actually is relative to the planet
+        let plight = (sun - planet).norm();
+        g.canvas.planet(planet, g.planet_r, plight, sys.seed as u32, sys.planet_hue, g.planet_rot);
     }
     // ships, far to near
     let models = std::mem::take(&mut g.models);
@@ -574,7 +576,7 @@ fn cockpit(g: &mut Game) {
         let mut o = s.o;
         o.map(dirf);
         let m = &models[&s.kind];
-        let mut color = m.color;
+        let mut color = if s.tint > 0.0 { mix(m.color, s.livery, s.tint) } else { m.color };
         if let Role::Cargo(_) = s.role {
             color = 0xD8D0B0;
         }
@@ -646,7 +648,11 @@ fn cockpit(g: &mut Game) {
     }
     if g.paused {
         cv.text_c(640, 200, "PAUSED", HI, 5);
+        if g.force_witch {
+            cv.text_c(640, 270, "Next jump: witchspace (CTRL+X to cancel)", 0xC060FF, 2);
+        }
     }
+    target_arrow(g);
     // keep messages clear of the big countdown at the top
     messages(g, if matches!(g.mode, Mode::Countdown(_)) { 118 } else { 60 });
 }
@@ -751,4 +757,48 @@ fn dashboard(g: &mut Game) {
         c.glow_dot(bx + 40.0 + g.stick.0 * 30.0, by + g.stick.1 * 30.0, 6.0, 0xFFD860, 1.0, H);
         c.text(250, top + 146 - 20, "MOUSE", DIM, 1);
     }
+}
+
+/// When a ship is locked as a missile target, show where it is: a bracket round
+/// it if it's in view, or an arrow at the edge of the view pointing towards it.
+fn target_arrow(g: &mut Game) {
+    let Some(id) = g.lock else { return };
+    let Some(s) = g.ships.iter().find(|s| s.id == id) else { return };
+    let p = to_view(s.pos, g.view);
+    let col = 0xFFC040;
+    let clip = (0, VIEW_H as i32);
+    let (cx, cy) = (render::CX, render::CY);
+    let margin = 28.0;
+    let (w, h) = (render::W as f32, VIEW_H as f32);
+    if let Some((x, y)) = render::project(p) {
+        if x > margin && x < w - margin && y > margin && y < h - margin {
+            let r = 18.0;
+            for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                let (bx, by) = (x + sx * r, y + sy * r);
+                g.canvas.line(bx, by, bx - sx * 8.0, by, col, 2.0, clip);
+                g.canvas.line(bx, by, bx, by - sy * 8.0, col, 2.0, clip);
+            }
+            return;
+        }
+    }
+    // off screen or behind: arrow at the edge, pointing the way to turn
+    let (mut dx, mut dy) = (p.x, -p.y);
+    if dx.abs() < 1e-3 && dy.abs() < 1e-3 {
+        dy = 1.0;
+    }
+    let len = (dx * dx + dy * dy).sqrt();
+    dx /= len;
+    dy /= len;
+    let kx = if dx.abs() > 1e-6 { (cx - margin) / dx.abs() } else { f32::MAX };
+    let ky = if dy.abs() > 1e-6 { (cy - margin) / dy.abs() } else { f32::MAX };
+    let k = kx.min(ky);
+    let (tx, ty) = (cx + dx * k, cy + dy * k);
+    let (bx, by) = (tx - dx * 26.0, ty - dy * 26.0);
+    let (nx, ny) = (-dy * 13.0, dx * 13.0);
+    for t in 0..7 {
+        let f = t as f32 / 6.0;
+        g.canvas.line(tx, ty, bx + nx * (f * 2.0 - 1.0), by + ny * (f * 2.0 - 1.0), col, 2.0, clip);
+    }
+    let dist = s.pos.len();
+    g.canvas.text_c((bx - dx * 22.0) as i32, (by - dy * 22.0 - 6.0) as i32, &format!("{:.0}", dist / 100.0), col, 1);
 }

@@ -187,6 +187,7 @@ Starwright is an original space trading and combat game built into Beebwright. I
 - **Combat** against pirates, Vorn raiders, and (if your record gets bad enough) the police. You have lasers (pulse, beam, or military, plus an optional rear laser), seeker missiles, and an ECM jammer. Pirate kills pay bounties.
 - **Equipment:** fuel scoop (scoops cargo canisters and refuels near the sun), expanded cargo bay, docking autopilot, auxiliary energy unit, and galactic drive.
 - **Station safe zone:** within about 14,000 units of a station the HUD shows *SAFE ZONE* under the condition indicator. Pirates who attack you there, or even enter it, bring a wing of three police Lancers out of the station to hunt them down. Fire on a trader, the police, or the station inside the zone and you become a fugitive, and the police come for you instead.
+- **Ships:** pirates fly Hornets, Wasps, Mantises, Pikes, Barracudas, and Kestrels; traders fly Drifter Haulers, Gannet Freighters, and Tern Couriers. Every pirate and trader has its own paint job.
 - **Hazards:** misjumps into witchspace ambushes, quarantined worlds that refuse docking, and running too close to the sun or a planet.
 - **Saving:** your commander saves automatically every time you dock. To save or load by hand, press @ while docked to open the Disk page, then S to save or L to load. L on the title screen loads your last save. Commanders are stored in `STARWRIGHT.CMD` in the disc folder.
 
@@ -199,13 +200,13 @@ Starwright is an original space trading and combat game built into Beebwright. I
 | Yaw left / right (stronger once you have yaw thrusters) | [ / ] |
 | Speed up / slow down | SPACE / ? |
 | Fire laser | A |
-| Missiles | T target, M fire, U unarm |
+| Missiles | T target, M fire, U unarm. A locked target is bracketed, or shown by an arrow at the edge of the view when it's off screen, with its distance |
 | ECM | E |
 | Jump drive | J – each press jumps a good way across the system; hold to keep jumping. Mass locked near the station, other ships, the planet, or the sun |
 | Hyperspace | H, to the destination ringed on the chart |
 | Galactic hyperspace | CTRL-H |
 | Docking autopilot | C |
-| Pause / resume | COPY (End on a PC keyboard) |
+| Pause / resume | COPY (End on a PC keyboard). While paused, CTRL+X sends your next hyperspace jump into witchspace (press again to cancel) |
 | Views in flight | f0 front, f1 rear, f2 left, f3 right |
 | Screens | f4 long-range chart, f5 short-range chart, f6 data on system, f7 market prices, f8 status, f9 inventory and missions |
 | Docked | f0 launch, f1 buy cargo, f2 sell cargo, f3 equip ship, @ disk and controls |

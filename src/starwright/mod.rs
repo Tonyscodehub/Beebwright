@@ -104,6 +104,9 @@ pub struct Ship {
     pub fired: f32,
     /// another ship this one is fighting (None: the player, if hostile)
     pub target: Option<u32>,
+    /// this ship's own paint: a livery colour blended into the hull by `tint`
+    pub livery: u32,
+    pub tint: f32,
     /// where its last laser shot ended (for drawing ship-to-ship fire)
     pub beam_to: V3,
 }
@@ -312,6 +315,8 @@ pub struct Game {
     /// showing a chart/data page during flight instead of the cockpit
     pub flight_page: bool,
     pub paused: bool,
+    /// Ctrl+X while paused: the next hyperspace jump drops into witchspace
+    pub force_witch: bool,
     // ui
     pub sel: usize,
     pub cursor: (f32, f32),
@@ -388,6 +393,7 @@ impl Game {
             hit_flash: 0.0,
             in_witchspace: false,
             paused: false,
+            force_witch: false,
             flight_page: false,
             sel: 0,
             cursor: (0.0, 0.0),
@@ -553,6 +559,17 @@ impl Game {
         self.next_id += 1;
         let hostile = matches!(role, Role::Pirate | Role::Alien | Role::Mission(_)) || (role == Role::Police && self.cmdr.legal >= 40);
         let spin = (self.rng.range(-0.4, 0.4), self.rng.range(-0.4, 0.4));
+        // individual paint jobs, chosen to suit who's flying
+        let liveries: &[u32] = match role {
+            Role::Pirate => &[0x202020, 0xA02020, 0x602080, 0xC06010, 0x304030, 0x806040],
+            Role::Trader | Role::Hunter => &[0x2060C0, 0xE0E0E0, 0x20A080, 0xE0B020, 0x806050, 0xC04060],
+            _ => &[],
+        };
+        let (livery, tint) = if liveries.is_empty() {
+            (0, 0.0)
+        } else {
+            (liveries[self.rng.below(liveries.len() as u32) as usize], self.rng.range(0.25, 0.55))
+        };
         self.ships.push(Ship {
             id,
             kind,
@@ -571,6 +588,8 @@ impl Game {
             fired: 0.0,
             target: None,
             beam_to: v3(0.0, 0.0, 0.0),
+            livery,
+            tint,
         });
         id
     }
@@ -1296,7 +1315,8 @@ impl Game {
     fn do_hyperspace(&mut self, synth: &mut Synth) {
         let d = galaxy::distance_ly(&self.galaxy[self.cmdr.system], &self.galaxy[self.cmdr.target]);
         self.cmdr.fuel = (self.cmdr.fuel - d).max(0.0);
-        let misjump = self.rng.chance(0.03) && self.cmdr.points > 200;
+        let misjump = (self.rng.chance(0.03) && self.cmdr.points > 200) || self.force_witch;
+        self.force_witch = false;
         if misjump {
             self.in_witchspace = true;
         } else {
@@ -1524,7 +1544,7 @@ impl Game {
         if roll < 0.18 + danger * 0.35 {
             let most = if self.cmdr.points < 100 { 2 } else if danger > 0.6 { 3 } else { 2 };
             let n = 1 + self.rng.below(most);
-            let kinds = [Kind::Hornet, Kind::Wasp, Kind::Barracuda, Kind::Kestrel, Kind::Hornet];
+            let kinds = [Kind::Hornet, Kind::Wasp, Kind::Barracuda, Kind::Kestrel, Kind::Hornet, Kind::Mantis, Kind::Pike, Kind::Mantis];
             for i in 0..n {
                 let k = kinds[self.rng.below(kinds.len() as u32) as usize];
                 let off = self.rng.unit() * 400.0 * i as f32;
@@ -1535,7 +1555,8 @@ impl Game {
             }
         } else if roll < 0.55 {
             let o = Orient::facing(dir, v3(0.0, 1.0, 0.0));
-            self.spawn(Kind::Drifter, Role::Trader, pos, o);
+            let k = [Kind::Drifter, Kind::Gannet, Kind::Tern, Kind::Drifter][self.rng.below(4) as usize];
+            self.spawn(k, Role::Trader, pos, o);
         } else if roll < 0.72 {
             self.spawn(Kind::Lancer, Role::Police, pos, face_us);
         } else if roll < 0.9 {
@@ -1557,6 +1578,14 @@ impl Game {
             self.paused = !self.paused;
         }
         if self.paused {
+            if self.down(0x01) && self.hit(key::X) {
+                self.force_witch = !self.force_witch;
+                if self.force_witch {
+                    self.say("Next jump: witchspace", 0xC060FF);
+                } else {
+                    self.say("Witchspace jump cancelled", 0xA0A0A0);
+                }
+            }
             return;
         }
         let station_idx = self.ships.iter().position(|s| s.role == Role::Station);
@@ -2290,6 +2319,23 @@ impl Game {
                 self.mode = Mode::Flight;
                 self.enter_system(false);
             }
+            "lock" => {
+                self.lock = self.ships.iter().filter(|s| s.role != Role::Station).min_by(|a, b| a.pos.len().partial_cmp(&b.pos.len()).unwrap()).map(|s| s.id);
+            }
+            "showroom" => {
+                // one of every hull, with random paint, lined up ahead (for screenshots)
+                self.ships.retain(|s| s.role == Role::Station);
+                let ks = [Kind::Hornet, Kind::Wasp, Kind::Mantis, Kind::Pike, Kind::Barracuda, Kind::Kestrel, Kind::Drifter, Kind::Gannet, Kind::Tern];
+                for (i, k) in ks.iter().enumerate() {
+                    let role = if i < 6 { Role::Pirate } else { Role::Trader };
+                    let p = v3((i as f32 % 3.0 - 1.0) * 260.0, (1.0 - (i / 3) as f32) * 170.0, 900.0);
+                    let o = Orient::facing(v3(0.6, -0.3, -0.7).norm(), v3(0.0, 1.0, 0.0));
+                    let id = self.spawn(*k, role, p, o);
+                    if let Some(s) = self.ships.iter_mut().find(|s| s.id == id) { s.hostile = false; s.speed = 0.0; s.spin = (0.0, 0.0); }
+                }
+                self.speed = 0.0;
+                self.planet = v3(0.0, 0.0, 1e9);
+            }
             c if c.starts_with("sys ") => {
                 if let Ok(n) = c[4..].trim().parse::<usize>() {
                     self.cmdr.system = n % galaxy::SYSTEMS;
@@ -2441,6 +2487,102 @@ mod balance {
         assert_eq!(g.mode, Mode::Flight, "player died");
         assert!(!g.ships.iter().any(|s| s.id == a || s.id == b), "police didn't clear the pirates within 20 s");
         assert!(g.ships.iter().filter(|s| s.role == Role::Police).count() >= 2, "police shouldn't be dying to collisions");
+    }
+
+    fn planet_brightness(g: &mut Game) -> f32 {
+        ui::draw(g);
+        let p = to_view(g.planet, g.view);
+        let (x, y) = render::project(p).expect("planet in view");
+        let (x, y) = (x as i32, y as i32);
+        let mut sum = 0.0;
+        let mut n = 0.0;
+        for dy in -8..=8 {
+            for dx in -8..=8 {
+                let (xx, yy) = (x + dx, y + dy);
+                if xx >= 0 && yy >= 0 && (xx as usize) < render::W && (yy as usize) < render::VIEW_H {
+                    let c = g.canvas.px[yy as usize * render::W + xx as usize];
+                    sum += (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) as f32 / 3.0;
+                    n += 1.0;
+                }
+            }
+        }
+        sum / n
+    }
+
+    #[test]
+    fn planets_are_lit_after_a_real_jump_and_a_launch() {
+        for sys in [7usize, 119, 127, 40, 200, 3] {
+            let (mut g, mut s) = flying();
+            g.cmdr.target = sys;
+            g.cmdr.fuel = 7.0;
+            g.do_hyperspace(&mut s);
+            for _ in 0..200 { g.tick(&NONE, &Mouse::default(), &mut s); if g.mode == Mode::Flight { break; } }
+            assert_eq!(g.mode, Mode::Flight);
+            g.ships.retain(|s| s.role != Role::Station);
+            let b = planet_brightness(&mut g);
+            assert!(b > 40.0, "system {sys}: planet centre brightness {b} after jumping in");
+        }
+        // after launching, look back at the planet
+        let (mut g, mut s) = flying();
+        g.mode = Mode::Flight;
+        g.enter_system(true);
+        g.ships.clear();
+        g.view = 1;
+        let b = planet_brightness(&mut g);
+        assert!(b > 40.0, "planet behind after launch: brightness {b}");
+    }
+
+    #[test]
+    fn ctrl_x_while_paused_forces_witchspace() {
+        let (mut g, mut s) = flying();
+        let mut keys = NONE;
+        let p = g.keymap.get(keymap::Act::Pause).key;
+        keys[(p >> 4) as usize][(p & 15) as usize] = true;
+        g.tick(&keys, &Mouse::default(), &mut s);
+        g.tick(&NONE, &Mouse::default(), &mut s);
+        assert!(g.paused);
+        let mut cx = NONE;
+        cx[0][1] = true;
+        cx[(key::X >> 4) as usize][(key::X & 15) as usize] = true;
+        g.tick(&cx, &Mouse::default(), &mut s);
+        g.tick(&NONE, &Mouse::default(), &mut s);
+        assert!(g.force_witch);
+        g.cmdr.fuel = 7.0;
+        g.cmdr.target = 119;
+        g.do_hyperspace(&mut s);
+        assert!(g.in_witchspace);
+        assert!(!g.force_witch, "only the next jump");
+    }
+
+    fn save_ppm(g: &Game, path: &str) {
+        let mut out = format!("P6 {} {} 255\n", render::W, render::VIEW_H).into_bytes();
+        for c in &g.canvas.px[..render::W * render::VIEW_H] {
+            out.extend_from_slice(&[(c >> 16) as u8, (c >> 8) as u8, *c as u8]);
+        }
+        std::fs::write(path, out).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn screenshots() {
+        let (mut g, mut s) = flying();
+        g.debug("sys 40");
+        g.debug("showroom");
+        for _ in 0..3 { g.tick(&NONE, &Mouse::default(), &mut s); }
+        eprintln!("ships {:?}", g.ships.iter().map(|s| (s.kind, s.pos)).collect::<Vec<_>>());
+        ui::draw(&mut g);
+        save_ppm(&g, "/tmp/pl/t_showroom.ppm");
+        let (mut g, mut s) = flying();
+        g.spawn(Kind::Mantis, Role::Pirate, v3(2500.0, 900.0, -1500.0), Orient::default());
+        g.debug("lock");
+        ui::draw(&mut g);
+        save_ppm(&g, "/tmp/pl/t_arrow_behind.ppm");
+        g.ships[0].pos = v3(5000.0, 300.0, 3000.0);
+        ui::draw(&mut g);
+        save_ppm(&g, "/tmp/pl/t_arrow_right.ppm");
+        g.ships[0].pos = v3(100.0, 50.0, 1500.0);
+        ui::draw(&mut g);
+        save_ppm(&g, "/tmp/pl/t_bracket.ppm");
     }
 
     #[test]

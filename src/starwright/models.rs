@@ -152,11 +152,16 @@ pub enum Kind {
     Missile,
     Station,
     Pod,
+    Mantis,
+    Pike,
+    Gannet,
+    Tern,
 }
 
-pub const ALL_KINDS: [Kind; 14] = [
+pub const ALL_KINDS: [Kind; 18] = [
     Kind::Kestrel, Kind::Hornet, Kind::Lancer, Kind::Barracuda, Kind::Drifter, Kind::Wasp, Kind::Seraph,
     Kind::Bulldog, Kind::Vorn, Kind::Asteroid, Kind::Canister, Kind::Missile, Kind::Station, Kind::Pod,
+    Kind::Mantis, Kind::Pike, Kind::Gannet, Kind::Tern,
 ];
 
 pub struct Spec {
@@ -186,6 +191,10 @@ pub fn spec(k: Kind) -> Spec {
         Kind::Missile => s("Missile", 8.0, 700.0, 3.0, 0.0, 1, 0),
         Kind::Station => s("Orbital", 1e9, 0.0, 0.0, 0.0, 0, 0),
         Kind::Pod => s("Escape pod", 10.0, 120.0, 1.0, 0.0, 1, 0),
+        Kind::Mantis => s("Mantis", 140.0, 320.0, 1.4, 10.0, 45, 35),
+        Kind::Pike => s("Pike", 70.0, 480.0, 2.0, 6.0, 25, 20),
+        Kind::Gannet => s("Gannet Freighter", 200.0, 160.0, 0.45, 0.0, 12, 0),
+        Kind::Tern => s("Tern Courier", 90.0, 400.0, 1.6, 6.0, 25, 0),
     }
 }
 
@@ -247,6 +256,26 @@ pub fn make(k: Kind) -> Model {
             v3(0.0, 0.0, 26.0), v3(3.0, 3.0, -22.0), v3(3.0, -3.0, -22.0), v3(9.0, 0.0, -26.0), v3(0.0, 9.0, -26.0), v3(0.0, -9.0, -26.0),
         ]), 0xF0F0F0, 22),
         Kind::Pod => build(mirror(&[v3(0.0, 0.0, 12.0), v3(8.0, 6.0, -8.0), v3(8.0, -6.0, -8.0), v3(0.0, 10.0, -6.0)]), 0xF08030, 23),
+        // forward-swept wings and a raised cockpit hump
+        Kind::Mantis => build(mirror(&[
+            v3(0.0, 2.0, 58.0), v3(12.0, 6.0, 18.0), v3(50.0, -2.0, 30.0), v3(40.0, 0.0, -20.0), v3(16.0, 12.0, -36.0),
+            v3(14.0, -10.0, -34.0), v3(0.0, 18.0, 4.0), v3(0.0, -10.0, 20.0),
+        ]), 0x5A8A50, 25),
+        // long needle interceptor with small canards
+        Kind::Pike => build(mirror(&[
+            v3(0.0, 0.0, 78.0), v3(5.0, 4.0, 10.0), v3(16.0, 0.0, 30.0), v3(24.0, 0.0, -34.0), v3(6.0, 7.0, -38.0),
+            v3(6.0, -6.0, -38.0), v3(0.0, 12.0, -30.0),
+        ]), 0xB0B8C8, 26),
+        // stubby container freighter with a wide square stern
+        Kind::Gannet => build(mirror(&[
+            v3(14.0, 16.0, 64.0), v3(14.0, -12.0, 64.0), v3(36.0, 26.0, 30.0), v3(36.0, -24.0, 30.0), v3(44.0, 30.0, -70.0),
+            v3(44.0, -28.0, -70.0), v3(0.0, 34.0, -50.0), v3(0.0, -30.0, -60.0), v3(0.0, 10.0, 80.0),
+        ]), 0x9A8A60, 27),
+        // twin-boom courier: a slim pod with outboard engine booms
+        Kind::Tern => build(mirror(&[
+            v3(0.0, 4.0, 52.0), v3(8.0, 8.0, 10.0), v3(8.0, -6.0, 10.0), v3(38.0, 4.0, 6.0), v3(38.0, 4.0, -44.0),
+            v3(30.0, -4.0, -46.0), v3(0.0, 12.0, -30.0), v3(0.0, -6.0, -30.0),
+        ]), 0xD8D0C0, 28),
         Kind::Station => {
             // a twelve-sided spindle with flat docking face at +z
             let mut p = Vec::new();
