@@ -9,7 +9,7 @@ Just run `beebwright.exe`. No installation and no DLLs are needed.
 
 ## Building
 
-Beebwright is written in Rust. You'll need the two Acorn ROM images in `roms/` first – see [roms/README.md](roms/README.md).
+Beebwright is written in Rust. The Acorn MOS 1.20 and BASIC II ROM images it needs are in `roms/` – see [roms/README.md](roms/README.md).
 
 ```
 cargo build --release                                            # native build (headless test runner and library)
