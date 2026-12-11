@@ -257,4 +257,4 @@ There's no 8271 floppy controller at register level (discs are handled at the DF
 
 ## Credits
 
-Acorn MOS 1.20 and BASIC II are © Acorn Computers and its successors. They aren't included in this repository; see [roms/README.md](roms/README.md) for where to get them. The MOS sources are documented by J.G. Harston at mdfs.net. The 65GZ032 architecture is Gideon Zweijtzer's design; this is an independent implementation from his published programmer's reference. Everything else is original code. © 2026 Tony Johncock.
+Acorn MOS 1.20 and BASIC II are © Acorn Computers and its successors. Beebwright distributes them on the assumption that, since popular emulators such as BeebEm distribute them, such distribution is tolerated; however, the ROMs themselves likely remain under copyright. The MOS sources are documented by J.G. Harston at mdfs.net. The 65GZ032 architecture is Gideon Zweijtzer's design; this is an independent implementation from his published programmer's reference. Everything else is original code. © 2026 Tony Johncock.

@@ -1,6 +1,4 @@
 /target
-# Acorn ROM images are not distributed with this repository – see roms/README.md
-/roms/*.rom
 STARWRIGHT.CMD
 STARWRIGHT.KEYS
 beebwright.ini
