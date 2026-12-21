@@ -92,7 +92,7 @@ fn doom_key(code: u8) -> Option<i32> {
         0x01 => 0x80 + 0x1D, // CTRL: fire
         0x00 => 0x80 + 0x36, // SHIFT: run
         0x40 => 0x80 + 0x38, // CAPS LOCK: strafe modifier (Alt)
-        0x62 => b' ' as i32, // SPACE: use / open
+        0x62 => b'e' as i32, // SPACE: use / open, like E
         0x66 => b',' as i32, // , strafe left
         0x67 => b'.' as i32, // . strafe right
         0x49 => 13,          // RETURN

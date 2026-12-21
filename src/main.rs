@@ -546,7 +546,7 @@ mod app {
                     "Alt+C      CPU: 6502 / 65GZ032 / 65GZ064",
                     "Alt+M      Starwright mouse flight on/off",
                     "Alt+W      Play Starwright (or *STARWRIGHT)",
-                    "*DOOM      Play Doom (*DOOM DOOM2 picks the WAD); mouse turns and fires, Alt frees it",
+                    "*DOOM      Play Doom (*DOOM DOOM2 picks the WAD): WASD, mouse, Alt frees the pointer",
                     "Alt+R      Power-on reset",
                     "Alt+Enter  Fullscreen (also F11)",
                     "F1-F9,F10  BBC f1-f9, f0   End = COPY",

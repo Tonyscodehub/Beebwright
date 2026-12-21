@@ -188,9 +188,9 @@ Beebwright can run Doom natively on its 65GZ064 CPU. The engine is id Software's
 2. Type `*DOOM`. With more than one WAD in the folder, choose with `*DOOM DOOM2`, `*DOOM DOOM`, and so on.
 3. Quitting from Doom's own menu returns you to the BBC (with a power-on reset).
 
-**Keys:** cursor keys to move and turn, CTRL to fire, SPACE to open doors and use switches, SHIFT to run, `,` and `.` to strafe (or hold CAPS LOCK and turn), 1 to 7 to choose weapons, TAB for the map (`-` and `;` zoom), ESCAPE for the menu, RETURN to select, and COPY to pause. Doom's own F1 to F10 keys are the BBC's f1 to f9, plus f0 for F10.
+**Keys:** the usual modern layout. W and S move forward and back, A and D strafe, the mouse or the left and right cursor keys turn, CTRL or the left mouse button fires, E, SPACE, or the right mouse button opens doors and uses switches, SHIFT runs, 1 to 7 choose weapons, TAB shows the map (`-` and `;` zoom), ESCAPE opens the menu, and RETURN selects. COPY pauses. Doom's F1 to F10 keys are the BBC's f1 to f9, plus f0 for F10. You can rebind keys in Doom's own menus; your settings are kept in `beebdoom.cfg` in the disc folder.
 
-**Mouse:** while Doom runs, Beebwright captures the mouse. Moving it turns, the left button fires, the right button strafes (hold it while moving the mouse to step sideways), and the middle button moves forward. Moving the mouse forward and back doesn't walk: use the keys for that. Hold Alt to free the pointer. Doom's own Options menu sets the mouse sensitivity.
+**Mouse:** while Doom runs, Beebwright captures the mouse. Moving it left and right turns, the left button fires, and the right button uses. Hold Alt to free the pointer. Doom's own Options menu sets the mouse sensitivity.
 
 **Sound:** sound effects play from the WAD, and the music plays through Beebwright's own synthesiser.
 

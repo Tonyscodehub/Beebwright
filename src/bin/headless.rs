@@ -106,6 +106,12 @@ fn main() {
                             d.press(STEPS[last_f].1, STEPS[last_f].2);
                             last_f += 1;
                         }
+                        if mode == "wasd" {
+                            // hold W (forward) then D (strafe right), then use E
+                            if f >= 90 && f < 92 { d.press(b'w' as i32, true) }
+                            if f >= 110 && f < 112 { d.press(b'w' as i32, false); d.press(b'd' as i32, true) }
+                            if f >= 120 && f < 122 { d.press(b'd' as i32, false) }
+                        }
                         let _ = d;
                         if mode == "mouse" {
                             // as the Windows app does: pointer captured, motion and buttons in m.mouse

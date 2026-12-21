@@ -28,12 +28,12 @@
 
 int key_right = KEY_RIGHTARROW;
 int key_left = KEY_LEFTARROW;
-int key_up = KEY_UPARROW;
-int key_down = KEY_DOWNARROW; 
-int key_strafeleft = KEY_STRAFE_L;
-int key_straferight = KEY_STRAFE_R;
+int key_up = 'w';                // Beebwright: modern WASD layout (arrows still turn)
+int key_down = 's';
+int key_strafeleft = 'a';
+int key_straferight = 'd';
 int key_fire = KEY_FIRE;
-int key_use = KEY_USE;
+int key_use = 'e';
 int key_strafe = KEY_RALT;
 int key_speed = KEY_RSHIFT; 
 
@@ -93,15 +93,15 @@ int key_invdrop   = KEY_BACKSPACE;
 //
 
 int mousebfire = 0;
-int mousebstrafe = 1;
-int mousebforward = 2;
+int mousebstrafe = -1;
+int mousebforward = -1;
 
 int mousebjump = -1;
 
 int mousebstrafeleft = -1;
 int mousebstraferight = -1;
 int mousebbackward = -1;
-int mousebuse = -1;
+int mousebuse = 1;             // right button opens doors and uses switches
 
 int mousebprevweapon = -1;
 int mousebnextweapon = -1;
