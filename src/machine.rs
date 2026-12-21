@@ -11,6 +11,8 @@ pub const EXT_SLOT: u8 = 15;
 pub const BASIC_SLOT: u8 = 14;
 
 pub struct Bus {
+    /// a hosted 65GZ program (e.g. Doom) is running: its host traps are allowed
+    pub hosted_gz: bool,
     pub ram: Vec<u8>,
     pub mos: Vec<u8>,
     pub roms: Vec<Option<Vec<u8>>>,
@@ -251,6 +253,25 @@ impl CpuBus for Bus {
     fn read_ext(&mut self, a: u32) -> u8 {
         self.ext_ram.get(a.wrapping_sub(EXT_RAM_BASE) as usize).copied().unwrap_or(0xFF)
     }
+    #[inline]
+    fn read_ext_n(&mut self, a: u32, n: u32) -> Option<u64> {
+        let o = a.wrapping_sub(EXT_RAM_BASE) as usize;
+        let s = self.ext_ram.get(o..o + n as usize)?;
+        let mut b = [0u8; 8];
+        b[..n as usize].copy_from_slice(s);
+        Some(u64::from_le_bytes(b))
+    }
+    #[inline]
+    fn write_ext_n(&mut self, a: u32, n: u32, v: u64) -> bool {
+        let o = a.wrapping_sub(EXT_RAM_BASE) as usize;
+        match self.ext_ram.get_mut(o..o + n as usize) {
+            Some(s) => { s.copy_from_slice(&v.to_le_bytes()[..n as usize]); true }
+            None => false,
+        }
+    }
+    fn ext_trap_allowed(&self) -> bool {
+        self.hosted_gz
+    }
     fn write_ext(&mut self, a: u32, v: u8) {
         if let Some(b) = self.ext_ram.get_mut(a.wrapping_sub(EXT_RAM_BASE) as usize) {
             *b = v;
@@ -288,6 +309,13 @@ pub struct Machine {
     pub sound: SoundUnit,
     pub opts: Options,
     pub audio: Vec<f32>,
+    /// Doom running natively on the 65GZ064 (see rvgz and doomhost)
+    pub doom: Option<Box<crate::doomhost::DoomHost>>,
+    /// headless tests: run Doom on a deterministic clock
+    pub doom_lockstep: bool,
+    doom_fast: Option<crate::gzfast::GzFast>,
+    /// RISC-V text base and translation offsets, for mapping a 65GZ address back (debugging)
+    pub doom_map: Option<(u32, Vec<u32>)>,
     /// mouse state from the frontend (used by Starwright)
     pub mouse: crate::starwright::Mouse,
     sample_acc: f64,
@@ -317,6 +345,7 @@ impl Machine {
             adc_done_at: None,
             adc_chan: 0,
             ext_ram: vec![0; EXT_RAM_SIZE],
+            hosted_gz: false,
             vlog: Vec::new(),
             vstart: None,
             last_vstart: None,
@@ -329,6 +358,10 @@ impl Machine {
             sound: SoundUnit::new(sample_rate),
             opts: Options::default(),
             audio: Vec::new(),
+            doom: None,
+            doom_lockstep: false,
+            doom_fast: None,
+            doom_map: None,
             mouse: Default::default(),
             sample_acc: 0.0,
             quit: false,
@@ -397,6 +430,10 @@ impl Machine {
     }
 
     pub fn run_frame(&mut self) {
+        if self.doom.is_some() {
+            self.run_doom_frame();
+            return;
+        }
         if let Some(game) = self.ext.game.as_mut() {
             // Starwright runs natively; the BBC is paused inside the *STARWRIGHT command
             let mouse = self.mouse;
@@ -431,6 +468,12 @@ impl Machine {
             self.bus.tick(c);
             if let Some(id) = self.cpu.trap.take() {
                 crate::ext::handle_trap(self, id);
+                if std::mem::take(&mut self.ext.start_doom) {
+                    if let Err(e) = self.start_doom() {
+                        self.ext.print(&format!("{e}\n"));
+                    }
+                    return;
+                }
             }
         }
         self.bus.video.frame += 1;
@@ -462,6 +505,9 @@ impl Machine {
     }
 
     pub fn screen(&self) -> Screen {
+        if let Some(d) = &self.doom {
+            return Screen { w: crate::doomhost::W, h: crate::doomhost::H, px: d.fb.clone(), aspect: 4.0 / 3.0 };
+        }
         if let Some(g) = &self.ext.game {
             return g.screen();
         }
@@ -485,6 +531,108 @@ impl Machine {
         self.ext.game.as_ref().map_or(false, |g| g.wants_capture())
     }
 
+    /// Load DOOM.ELF from the disc folder, translate it to 65GZ064 code, and start it.
+    pub fn start_doom(&mut self) -> Result<(), String> {
+        let dir = self.ext.host_dir.clone();
+        let elf_path = std::fs::read_dir(&dir)
+            .map_err(|e| format!("Can't read the disc folder: {e}"))?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.file_name().map_or(false, |n| n.to_string_lossy().eq_ignore_ascii_case("DOOM.ELF")))
+            .ok_or("DOOM.ELF isn't in the disc folder")?;
+        let elf = std::fs::read(&elf_path).map_err(|e| format!("Can't read DOOM.ELF: {e}"))?;
+        self.start_doom_elf(&elf, dir)
+    }
+
+    pub fn start_doom_elf(&mut self, elf: &[u8], dir: std::path::PathBuf) -> Result<(), String> {
+        let img = crate::rvgz::translate(elf)?;
+        self.bus.ext_ram.fill(0);
+        for (addr, data) in &img.segments {
+            let o = (addr - EXT_RAM_BASE) as usize;
+            self.bus.ext_ram[o..o + data.len()].copy_from_slice(data);
+        }
+        self.cpu.gz = 64;
+        self.cpu.p |= crate::cpu::I;
+        self.cpu.set_reg(5, crate::rvgz::REGS as u64);
+        self.cpu.set_reg(6, crate::rvgz::GZ_STACK as u64);
+        self.cpu.set_reg(7, img.entry as u64);
+        self.bus.hosted_gz = true;
+        self.release_all_keys();
+        let mut host = crate::doomhost::DoomHost::new(dir, self.doom_lockstep);
+        host.args = std::mem::take(&mut self.ext.doom_args);
+        host.log = format!(
+            "65GZ064: translated {} RISC-V instructions into {} KB of 65GZ code\n",
+            img.rv_instructions,
+            img.code_size / 1024
+        );
+        self.doom = Some(Box::new(host));
+        self.doom_fast = Some(crate::gzfast::GzFast::new(crate::rvgz::CODE_BASE, img.code_size + 16));
+        self.doom_map = Some((img.text_base, img.starts));
+        Ok(())
+    }
+
+    /// One emulated frame of Doom: run the 65GZ064 flat out until the program has
+    /// presented a frame and gone back to waiting, or the frame's time budget is used.
+    fn run_doom_frame(&mut self) {
+        let mut doom = self.doom.take().unwrap();
+        doom.update_keys(&self.bus.keys);
+        let t0 = std::time::Instant::now();
+        doom.yielded = false;
+        let sr = self.sound.sample_rate;
+        let mut steps = 0u64;
+        let mut fast = self.doom_fast.take().unwrap();
+        'run: loop {
+            for _ in 0..1 {
+                let stop = fast.run(&mut self.cpu, &mut self.bus, 2_000_000, &mut steps);
+                if let crate::gzfast::Stop::Trap(_) = stop {
+                    let id = self.cpu.trap.take().unwrap_or(0);
+                    match id {
+                        crate::rvgz::TRAP_SYSCALL => doom.syscall(&mut self.bus.ext_ram, sr),
+                        _ => {
+                            doom.log.push_str(&format!("\n65GZ064: bad instruction near &{:08X}\n", self.cpu.full_pc()));
+                            doom.exit = Some(1);
+                        }
+                    }
+                    if doom.exit.is_some() {
+                        break 'run;
+                    }
+                    if doom.yielded && (doom.lockstep || doom.frames > 0) {
+                        break 'run;
+                    }
+                }
+            }
+            if !doom.lockstep && t0.elapsed().as_millis() >= 18 {
+                break;
+            }
+            if doom.lockstep && steps > 400_000_000 {
+                break;
+            }
+        }
+        self.doom_fast = Some(fast);
+        doom.instructions += steps;
+        // audio: the BBC side is silent while Doom runs; mix Doom's effects and music
+        self.sample_acc += self.sound.sample_rate / 50.0;
+        let n = self.sample_acc as usize;
+        self.sample_acc -= n as f64;
+        self.bus.sn_writes.clear();
+        self.sound.render(n, &[], &mut self.audio);
+        let len = self.audio.len();
+        doom.mix(&mut self.audio[..len], n);
+        doom.music.mix(&mut self.audio[..len], n, sr);
+        if let Some(code) = doom.exit {
+            eprint!("{}", doom.log);
+            self.bus.hosted_gz = false;
+            self.cpu.gz = 0;
+            self.power_on();
+            if code != 0 {
+                let last: String = doom.log.lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
+                self.ext.last_doom_error = Some(last);
+            }
+            return;
+        }
+        self.doom = Some(doom);
+    }
+
     /// Launch Starwright directly (frontend shortcut).
     pub fn start_starwright(&mut self) {
         let dir = self.ext.host_dir.clone();
@@ -503,5 +651,15 @@ impl Machine {
             };
             self.ext.paste.push_back(c);
         }
+    }
+}
+
+impl Machine {
+    /// The RISC-V instruction address whose translation contains the current 65GZ PC.
+    pub fn doom_rv_pc(&self) -> Option<u32> {
+        let (base, starts) = self.doom_map.as_ref()?;
+        let off = (self.cpu.full_pc() as u32).checked_sub(crate::rvgz::CODE_BASE)?;
+        let i = match starts.binary_search(&off) { Ok(i) => i, Err(0) => return None, Err(i) => i - 1 };
+        Some(base + 4 * i as u32)
     }
 }

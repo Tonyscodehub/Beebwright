@@ -439,6 +439,13 @@ mod app {
 
         fn step(&mut self) {
             self.m.run_frame();
+            if let Some(e) = self.m.ext.last_doom_error.take() {
+                // Doom quit with an error (for example, no WAD file in the disc folder)
+                let _ = rfd::MessageDialog::new()
+                    .set_title("Doom")
+                    .set_description(format!("Doom stopped:\n\n{e}\n\nPut DOOM.WAD, DOOM2.WAD, or DOOM1.WAD in the disc folder, next to DOOM.ELF."))
+                    .show();
+            }
             if self.shift_break_frames > 0 {
                 self.shift_break_frames -= 1;
                 if self.shift_break_frames == 0 {
@@ -539,6 +546,7 @@ mod app {
                     "Alt+C      CPU: 6502 / 65GZ032 / 65GZ064",
                     "Alt+M      Starwright mouse flight on/off",
                     "Alt+W      Play Starwright (or *STARWRIGHT)",
+                    "*DOOM      Play Doom (*DOOM DOOM2 picks the WAD)",
                     "Alt+R      Power-on reset",
                     "Alt+Enter  Fullscreen (also F11)",
                     "F1-F9,F10  BBC f1-f9, f0   End = COPY",

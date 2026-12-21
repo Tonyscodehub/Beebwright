@@ -1,8 +1,12 @@
 pub mod cpu;
 pub mod disc;
+pub mod doomhost;
+pub mod musplay;
+pub mod rvgz;
 pub mod ext;
 pub mod gz;
 pub mod gzasm;
+pub mod gzfast;
 pub mod machine;
 pub mod modern;
 pub mod sound;

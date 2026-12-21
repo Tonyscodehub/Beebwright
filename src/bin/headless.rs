@@ -27,6 +27,89 @@ fn main() {
             "--hold" => { let c = u8::from_str_radix(&args[i + 1], 16).unwrap(); let n: usize = args[i + 2].parse().unwrap(); m.set_key(c, true); for _ in 0..n { m.run_frame(); } m.set_key(c, false); m.run_frame(); i += 3; }
             "--snap" => { let s = m.screen(); let mut f = std::fs::File::create(&args[i + 1]).unwrap(); write!(f, "P6\n{} {}\n255\n", s.w, s.h).unwrap(); let mut b = Vec::new(); for p in &s.px { b.push((p >> 16) as u8); b.push((p >> 8) as u8); b.push(*p as u8); } f.write_all(&b).unwrap(); i += 2; }
             "--sw" => { if let Some(g) = m.ext.game.as_mut() { g.debug(&args[i + 1]); } i += 2; }
+            "--doomrt" => {
+                // --doomrt <doom.elf> <wad dir> <seconds>: real-time run, as the Windows app does
+                let elf = std::fs::read(&args[i + 1]).unwrap();
+                let secs: f64 = args[i + 3].parse().unwrap();
+                m.doom_lockstep = false;
+                m.start_doom_elf(&elf, args[i + 2].clone().into()).unwrap();
+                let t = std::time::Instant::now();
+                let mut peak = 0.0f32;
+                let mut sum2 = 0.0f64;
+                let mut ns = 0usize;
+                let mut next = std::time::Instant::now();
+                while t.elapsed().as_secs_f64() < secs && m.doom.is_some() {
+                    m.audio.clear();
+                    m.run_frame();
+                    for v in &m.audio { peak = peak.max(v.abs()); sum2 += (*v as f64) * (*v as f64); ns += 1; }
+                    next += std::time::Duration::from_millis(20);
+                    if let Some(w) = next.checked_duration_since(std::time::Instant::now()) { std::thread::sleep(w) }
+                }
+                if let Some(d) = m.doom.as_ref() {
+                    eprintln!("[real time: {} frames shown in {:.1}s = {:.1} fps; audio peak {:.3}, rms {:.4}]", d.frames, t.elapsed().as_secs_f64(), d.frames as f64 / t.elapsed().as_secs_f64(), peak, (sum2 / ns.max(1) as f64).sqrt());
+                    let s = m.screen();
+                    let mut f = std::fs::File::create("/tmp/doomrt.ppm").unwrap();
+                    write!(f, "P6 {} {} 255\n", s.w, s.h).unwrap();
+                    let b: Vec<u8> = s.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+                    f.write_all(&b).unwrap();
+                }
+                i += 4;
+            }
+            "--doom" => {
+                // --doom <doom.elf> <wad dir> <frames> <out dir> <save every>: deterministic Doom run
+                let elf = std::fs::read(&args[i + 1]).unwrap();
+                let frames: u64 = args[i + 3].parse().unwrap();
+                let (dir, every): (&str, u64) = (&args[i + 4], args[i + 5].parse().unwrap());
+                m.doom_lockstep = true;
+                m.start_doom_elf(&elf, args[i + 2].clone().into()).unwrap();
+                let t = std::time::Instant::now();
+                if let Some(d) = m.doom.as_mut() { d.capture = Some((dir.into(), every)); }
+                if let Ok(k) = std::env::var("TRACE_FROM").map(|v| v.parse::<u64>().unwrap()) {
+                    // run until the k-th host call has completed, then single-step and log RISC-V addresses
+                    let mut calls = 0u64;
+                    let mut fast = beebwright::gzfast::GzFast::new(beebwright::rvgz::CODE_BASE, 4 << 20);
+                    let mut n = 0u64;
+                    let sr = 44100.0;
+                    while calls < k {
+                        if let beebwright::gzfast::Stop::Trap(_) = fast.run(&mut m.cpu, &mut m.bus, 1 << 30, &mut n) {
+                            m.cpu.trap = None;
+                            m.doom.as_mut().unwrap().syscall(&mut m.bus.ext_ram, sr);
+                            calls += 1;
+                        }
+                    }
+                    let mut out = String::new();
+                    let mut last = None;
+                    let mut count = 0;
+                    while count < 3000 {
+                        let pc = m.doom_rv_pc();
+                        if pc != last { if let Some(p) = pc { out += &format!("{p:08x}\n"); count += 1; } last = pc; }
+                        if let beebwright::gzfast::Stop::Trap(_) = fast.run(&mut m.cpu, &mut m.bus, 1, &mut n) {
+                            m.cpu.trap = None;
+                            m.doom.as_mut().unwrap().syscall(&mut m.bus.ext_ram, sr);
+                        }
+                    }
+                    std::fs::write("/tmp/gz_trace.txt", out).unwrap();
+                    std::process::exit(0);
+                }
+                let limit: u64 = std::env::var("DOOM_STEPS").ok().and_then(|v| v.parse().ok()).unwrap_or(u64::MAX);
+                while let Some(d) = m.doom.as_ref() {
+                    if d.frames >= frames { break }
+                    if d.instructions > limit {
+                        eprint!("{}", d.log);
+                        eprintln!("\n[stopped after {} instructions, {} frames] 65GZ pc &{:08X} = RISC-V {:08X?}", d.instructions, d.frames, m.cpu.full_pc(), m.doom_rv_pc().map(|v| format!("{v:08x}")));
+                        for _ in 0..8 { m.cpu.step(&mut m.bus, false); eprintln!("  pc &{:08X} rv {:?}", m.cpu.full_pc(), m.doom_rv_pc().map(|v| format!("{v:08x}"))); }
+                        std::process::exit(1);
+                    }
+                    m.run_frame();
+                }
+                if let Some(d) = m.doom.as_ref() {
+                    eprint!("{}", d.log);
+                    let el = t.elapsed().as_secs_f64();
+                    eprintln!("[{} frames, {} 65GZ instructions in {:.1}s: {:.1} M instr/s, {:.1} frames/s]",
+                        d.frames, d.instructions, el, d.instructions as f64 / el / 1e6, d.frames as f64 / el);
+                }
+                i += 6;
+            }
             "--out" => { out = args[i + 1].clone(); i += 2; }
             "--wav" => { wav = Some(args[i + 1].clone()); m.audio.clear(); i += 2; }
             "--dump" => {

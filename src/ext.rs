@@ -70,6 +70,11 @@ pub struct Ext {
     pub fs_active: bool,
     pub status: Option<String>,
     pub game: Option<Box<crate::starwright::Game>>,
+    /// *DOOM was typed: the machine starts the hosted Doom port after this trap
+    pub start_doom: bool,
+    pub doom_args: String,
+    /// last lines Doom printed if it quit with an error
+    pub last_doom_error: Option<String>,
     mos_font: Vec<u8>,
 }
 
@@ -136,6 +141,9 @@ impl Ext {
             fs_active: false,
             status: None,
             game: None,
+            start_doom: false,
+            doom_args: String::new(),
+            last_doom_error: None,
             mos_font: mos[0..0x300].to_vec(),
         }
     }
@@ -165,7 +173,7 @@ impl Ext {
         Ok(title)
     }
 
-    fn print(&mut self, s: &str) {
+    pub fn print(&mut self, s: &str) {
         for ch in s.chars() {
             match ch {
                 '\n' => { self.out.push_back(10); self.out.push_back(13); }
@@ -723,7 +731,7 @@ fn parse_nums(s: &str) -> Vec<i64> {
         .collect()
 }
 
-const HELP: &str = "Beebwright Modern 1.20\n  CPU [6502|GZ32|GZ64]\n  GZASM <file> [org]\n  GZREGS\n  Screen MODEs 16-19 (true colour)\n  HOST           use the disc folder\n  DISC           use the mounted image\n  MOUNT <file>   mount .ssd/.dsd\n  VOICE v,w,a,d,s,r,p\n  PLAY v <MML>   play a tune\n  HUSH           silence synth\n  MODES          list modern modes\n  ENHANCE [ON|OFF|G n|P n|S n]\n  STARWRIGHT     play Starwright\n  QUIT\n";
+const HELP: &str = "Beebwright Modern 1.20\n  CPU [6502|GZ32|GZ64]\n  GZASM <file> [org]\n  GZREGS\n  Screen MODEs 16-19 (true colour)\n  HOST           use the disc folder\n  DISC           use the mounted image\n  MOUNT <file>   mount .ssd/.dsd\n  VOICE v,w,a,d,s,r,p\n  PLAY v <MML>   play a tune\n  HUSH           silence synth\n  MODES          list modern modes\n  ENHANCE [ON|OFF|G n|P n|S n]\n  STARWRIGHT     play Starwright\n  DOOM [wad]     Doom on the 65GZ064\n  QUIT\n";
 
 fn service(cpu: &mut Cpu, bus: &mut Bus, ext: &mut Ext, sound: &mut crate::sound::SoundUnit, opts: &mut crate::machine::Options, quit: &mut bool) {
     let a = cpu.a;
@@ -971,6 +979,20 @@ fn star_command(
         let _ = (cpu, bus);
         let dir = ext.host_dir.clone();
         ext.game = Some(Box::new(crate::starwright::Game::new(&ext.mos_font, dir)));
+        return true;
+    }
+    if let Some(rest) = match_cmd(line, "DOOM") {
+        let _ = (cpu, bus);
+        // *DOOM [wad name] picks the game when there's more than one WAD in the disc folder
+        let wad = rest.trim().trim_matches('"').to_string();
+        ext.doom_args = if wad.is_empty() {
+            String::new()
+        } else if wad.to_ascii_lowercase().ends_with(".wad") {
+            format!("-iwad {wad}")
+        } else {
+            format!("-iwad {wad}.wad")
+        };
+        ext.start_doom = true;
         return true;
     }
     if match_cmd(line, "QUIT").is_some() {

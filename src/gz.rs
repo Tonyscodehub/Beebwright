@@ -121,6 +121,12 @@ fn raw_read<B_: Bus>(bus: &mut B_, a: u32) -> u8 {
     if a < 0x10000 { bus.read(a as u16) } else { bus.read_ext(a) }
 }
 pub fn mem_read<B_: Bus>(cpu: &Cpu, bus: &mut B_, a: u64, n: u32) -> u64 {
+    let a32 = a as u32;
+    if a32 >= 0x10000 && cpu.flags16() & FLAG_MMU == 0 {
+        if let Some(v) = bus.read_ext_n(a32, n) {
+            return v;
+        }
+    }
     let mut v = 0u64;
     for i in 0..n as u64 {
         let p = phys(cpu, bus, a.wrapping_add(i));
@@ -129,6 +135,10 @@ pub fn mem_read<B_: Bus>(cpu: &Cpu, bus: &mut B_, a: u64, n: u32) -> u64 {
     v
 }
 pub fn mem_write<B_: Bus>(cpu: &Cpu, bus: &mut B_, a: u64, n: u32, v: u64) {
+    let a32 = a as u32;
+    if a32 >= 0x10000 && cpu.flags16() & FLAG_MMU == 0 && bus.write_ext_n(a32, n, v) {
+        return;
+    }
     for i in 0..n as u64 {
         let p = phys(cpu, bus, a.wrapping_add(i));
         let b = (v >> (8 * i)) as u8;

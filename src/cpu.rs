@@ -9,6 +9,11 @@ pub trait Bus {
     /// 32-bit accesses above the BBC's 64K (65GZ0xx extended memory)
     fn read_ext(&mut self, _addr: u32) -> u8 { 0xFF }
     fn write_ext(&mut self, _addr: u32, _val: u8) {}
+    /// Fast multi-byte access to extended RAM (little-endian, n <= 8); None = use byte access
+    fn read_ext_n(&mut self, _addr: u32, _n: u32) -> Option<u64> { None }
+    fn write_ext_n(&mut self, _addr: u32, _n: u32, _v: u64) -> bool { false }
+    /// true if host traps may run from code in extended memory (a hosted 65GZ program is running)
+    fn ext_trap_allowed(&self) -> bool { false }
 }
 
 pub const C: u8 = 0x01;
@@ -92,6 +97,10 @@ impl Cpu {
             bus.read(self.pc)
         };
         self.pc = self.pc.wrapping_add(1);
+        // code running above 64K carries into the upper PC bits at a 64K boundary
+        if self.pc == 0 && self.hi[7] > 0xFFFF {
+            self.hi[7] = self.hi[7].wrapping_add(0x10000);
+        }
         v
     }
     pub fn fetch_pub<B_: Bus>(&mut self, bus: &mut B_) -> u8 {
@@ -404,7 +413,7 @@ impl Cpu {
 
             // ---- host trap ----
             0x02 => {
-                if bus.trap_allowed(self.pc.wrapping_sub(1)) {
+                if bus.trap_allowed(self.pc.wrapping_sub(1)) || (self.hi[7] > 0xFFFF && bus.ext_trap_allowed()) {
                     let id = self.fetch(bus);
                     self.trap = Some(id);
                 }

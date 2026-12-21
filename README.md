@@ -178,6 +178,24 @@ Two more tools:
 
 `CHAIN "GZTEST"` assembles and runs `GZDEMO32.asm` and `GZDEMO64.asm`, which are in the disc folder.
 
+## Doom on the 65GZ064
+
+Beebwright can run Doom natively on its 65GZ064 CPU. The engine is id Software's Doom source, released under the GNU GPL v2 (by way of doomgeneric). It's compiled for 32-bit RISC-V, and Beebwright translates every RISC-V instruction into 65GZ064 code when it loads, so the game genuinely runs on the 65GZ. The BBC side is paused while it plays.
+
+**To play:**
+
+1. Put your own Doom WAD file in the disc folder, next to `DOOM.ELF`: `DOOM.WAD` (Doom or The Ultimate Doom), `DOOM2.WAD`, `DOOM1.WAD` (the shareware episode), or a free Freedoom WAD. WAD files aren't included.
+2. Type `*DOOM`. With more than one WAD in the folder, choose with `*DOOM DOOM2`, `*DOOM DOOM`, and so on.
+3. Quitting from Doom's own menu returns you to the BBC (with a power-on reset).
+
+**Keys:** cursor keys to move and turn, CTRL to fire, SPACE to open doors and use switches, SHIFT to run, `,` and `.` to strafe (or hold CAPS LOCK and turn), 1 to 7 to choose weapons, TAB for the map (`-` and `;` zoom), ESCAPE for the menu, RETURN to select, and COPY to pause. Doom's own F1 to F10 keys are the BBC's f1 to f9, plus f0 for F10.
+
+**Sound:** sound effects play from the WAD, and the music plays through Beebwright's own synthesiser.
+
+**Speed:** the 65GZ064 runs the translated engine at about 150 to 190 million instructions a second on a 2.3 GHz server core, which gives 18 to 22 frames a second there. A modern desktop or gaming laptop should get close to Doom's own 35-frame cap.
+
+**How it's checked:** a reference RISC-V interpreter runs the same engine with the same host calls, and the 65GZ064 version produces identical frames, byte for byte. A randomised test also runs 20,000 short RISC-V programs both ways and compares every register and memory byte. The port's source, build script, and checking tools are in `ports/doom` in the source.
+
 ## Starwright
 
 Starwright is an original space trading and combat game built into Beebwright. It runs at 1280×720 in full colour, with solid, lit 3D ships and shaded procedural planets, and uses the Modern Synth for all its sound. Start it with Alt+W or `*STARWRIGHT` (`*SW` for short). ESCAPE on the title screen or while docked returns to BASIC.
