@@ -546,7 +546,7 @@ mod app {
                     "Alt+C      CPU: 6502 / 65GZ032 / 65GZ064",
                     "Alt+M      Starwright mouse flight on/off",
                     "Alt+W      Play Starwright (or *STARWRIGHT)",
-                    "*DOOM      Play Doom (*DOOM DOOM2 picks the WAD)",
+                    "*DOOM      Play Doom (*DOOM DOOM2 picks the WAD); mouse turns and fires, Alt frees it",
                     "Alt+R      Power-on reset",
                     "Alt+Enter  Fullscreen (also F11)",
                     "F1-F9,F10  BBC f1-f9, f0   End = COPY",
@@ -644,7 +644,7 @@ mod app {
 
         fn about_to_wait(&mut self, el: &ActiveEventLoop) {
             let now = Instant::now();
-            // capture the pointer while flying Starwright with the mouse (Alt releases it)
+            // capture the pointer while flying Starwright with the mouse, or playing Doom (Alt releases it)
             let want = self.m.wants_mouse_capture() && self.focused && !self.mods.alt_key() && !self.help;
             if want != self.captured {
                 if let Some(w) = &self.window {

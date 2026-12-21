@@ -92,8 +92,29 @@ fn main() {
                     std::process::exit(0);
                 }
                 let limit: u64 = std::env::var("DOOM_STEPS").ok().and_then(|v| v.parse().ok()).unwrap_or(u64::MAX);
-                while let Some(d) = m.doom.as_ref() {
-                    if d.frames >= frames { break }
+                let play = std::env::var("DOOM_PLAY").ok();
+                let mut last_f = 0usize;
+                loop {
+                    let Some(f) = m.doom.as_ref().map(|d| d.frames) else { break };
+                    if f >= frames { break }
+                    if let Some(mode) = &play {
+                        // start a new game from the menu, then (if "mouse") turn and fire with the mouse
+                        let d = m.doom.as_mut().unwrap();
+                        // (frame, key, down): menu, New Game, episode, skill
+                        const STEPS: [(u64, i32, bool); 8] = [(30, 27, true), (32, 27, false), (38, 13, true), (40, 13, false), (46, 13, true), (48, 13, false), (54, 13, true), (56, 13, false)];
+                        while last_f < STEPS.len() && f >= STEPS[last_f].0 {
+                            d.press(STEPS[last_f].1, STEPS[last_f].2);
+                            last_f += 1;
+                        }
+                        let _ = d;
+                        if mode == "mouse" {
+                            // as the Windows app does: pointer captured, motion and buttons in m.mouse
+                            m.mouse.captured = true;
+                            if (90..110).contains(&f) { m.mouse.dx += 30.0 }
+                            m.mouse.left = (115..125).contains(&f);
+                        }
+                    }
+                    let d = m.doom.as_ref().unwrap();
                     if d.instructions > limit {
                         eprint!("{}", d.log);
                         eprintln!("\n[stopped after {} instructions, {} frames] 65GZ pc &{:08X} = RISC-V {:08X?}", d.instructions, d.frames, m.cpu.full_pc(), m.doom_rv_pc().map(|v| format!("{v:08x}")));

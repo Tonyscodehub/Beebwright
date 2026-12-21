@@ -313,6 +313,8 @@ pub struct Machine {
     pub doom: Option<Box<crate::doomhost::DoomHost>>,
     /// headless tests: run Doom on a deterministic clock
     pub doom_lockstep: bool,
+    /// Doom mouse turning speed (1.0 = one Doom unit per mouse count)
+    pub doom_mouse_speed: f32,
     doom_fast: Option<crate::gzfast::GzFast>,
     /// RISC-V text base and translation offsets, for mapping a 65GZ address back (debugging)
     pub doom_map: Option<(u32, Vec<u32>)>,
@@ -360,6 +362,7 @@ impl Machine {
             audio: Vec::new(),
             doom: None,
             doom_lockstep: false,
+            doom_mouse_speed: 1.0,
             doom_fast: None,
             doom_map: None,
             mouse: Default::default(),
@@ -528,7 +531,7 @@ impl Machine {
 
     /// Whether the running game wants the pointer captured for mouse flight.
     pub fn wants_mouse_capture(&self) -> bool {
-        self.ext.game.as_ref().map_or(false, |g| g.wants_capture())
+        self.doom.is_some() || self.ext.game.as_ref().map_or(false, |g| g.wants_capture())
     }
 
     /// Load DOOM.ELF from the disc folder, translate it to 65GZ064 code, and start it.
@@ -576,6 +579,14 @@ impl Machine {
     fn run_doom_frame(&mut self) {
         let mut doom = self.doom.take().unwrap();
         doom.update_keys(&self.bus.keys);
+        if self.mouse.captured {
+            doom.mouse_dx += self.mouse.dx * self.doom_mouse_speed;
+            doom.mouse_buttons = self.mouse.left as u32 | (self.mouse.right as u32) << 1 | (self.mouse.middle as u32) << 2;
+        } else {
+            doom.mouse_buttons = 0;
+        }
+        self.mouse.dx = 0.0;
+        self.mouse.dy = 0.0;
         let t0 = std::time::Instant::now();
         doom.yielded = false;
         let sr = self.sound.sample_rate;

@@ -190,6 +190,8 @@ Beebwright can run Doom natively on its 65GZ064 CPU. The engine is id Software's
 
 **Keys:** cursor keys to move and turn, CTRL to fire, SPACE to open doors and use switches, SHIFT to run, `,` and `.` to strafe (or hold CAPS LOCK and turn), 1 to 7 to choose weapons, TAB for the map (`-` and `;` zoom), ESCAPE for the menu, RETURN to select, and COPY to pause. Doom's own F1 to F10 keys are the BBC's f1 to f9, plus f0 for F10.
 
+**Mouse:** while Doom runs, Beebwright captures the mouse. Moving it turns, the left button fires, the right button strafes (hold it while moving the mouse to step sideways), and the middle button moves forward. Moving the mouse forward and back doesn't walk: use the keys for that. Hold Alt to free the pointer. Doom's own Options menu sets the mouse sensitivity.
+
 **Sound:** sound effects play from the WAD, and the music plays through Beebwright's own synthesiser.
 
 **Speed:** the 65GZ064 runs the translated engine at about 150 to 190 million instructions a second on a 2.3 GHz server core, which gives 18 to 22 frames a second there. A modern desktop or gaming laptop should get close to Doom's own 35-frame cap.

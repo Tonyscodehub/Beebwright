@@ -38,6 +38,18 @@ int DG_GetKey(int *pressed, unsigned char *key) {
 
 void DG_SetWindowTitle(const char *title) { (void)title; }
 
+/* Mouse: buttons (bit 0 left = fire, bit 1 right = strafe, bit 2 middle = forward) and movement
+   since the last call. Returns 1 when there's something to report. */
+int DG_GetMouse(int *buttons, int *dx, int *dy) {
+    int m[2];
+    int b = sys2(SYS_MOUSE, m, 0);
+    if (b < 0) return 0;
+    *buttons = b;
+    *dx = m[0];
+    *dy = m[1];
+    return 1;
+}
+
 int main(void) {
     /* the command line comes from the host (e.g. *DOOM DOOM2 gives "-iwad doom2.wad") */
     static char line[256];

@@ -34,6 +34,7 @@ const SYS_RENAME: u32 = 16;
 const SYS_SFX_UPDATE: u32 = 17;
 const SYS_MUSIC: u32 = 18;
 const SYS_ARGS: u32 = 19;
+const SYS_MOUSE: u32 = 20;
 
 struct Channel {
     data: Vec<u8>,
@@ -65,6 +66,10 @@ pub struct DoomHost {
     pub capture: Option<(PathBuf, u64)>,
     /// command line passed to the engine, e.g. "-iwad doom2.wad"
     pub args: String,
+    /// mouse movement not yet passed to the game, and button state (bit 0 left, 1 right, 2 middle)
+    pub mouse_dx: f32,
+    pub mouse_buttons: u32,
+    sent_buttons: u32,
 }
 
 /// BBC key matrix code -> Doom key code
@@ -133,6 +138,9 @@ impl DoomHost {
             instructions: 0,
             capture: None,
             args: String::new(),
+            mouse_dx: 0.0,
+            mouse_buttons: 0,
+            sent_buttons: 0,
         }
     }
 
@@ -301,6 +309,21 @@ impl DoomHost {
             SYS_REMOVE => std::fs::remove_file(self.path(ram, a)).map(|_| 0).unwrap_or(u32::MAX),
             SYS_RENAME => std::fs::rename(self.path(ram, a), self.path(ram, b)).map(|_| 0).unwrap_or(u32::MAX),
             SYS_MUSIC => self.music.command(a, b, c, ram),
+            SYS_MOUSE => {
+                // movement turns; vertical movement isn't passed on (keys walk)
+                let dx = self.mouse_dx.round() as i32;
+                if dx == 0 && self.mouse_buttons == self.sent_buttons {
+                    u32::MAX
+                } else {
+                    self.mouse_dx -= dx as f32;
+                    self.sent_buttons = self.mouse_buttons;
+                    if let Some(buf) = slice_mut(ram, a, 8) {
+                        buf[0..4].copy_from_slice(&dx.to_le_bytes());
+                        buf[4..8].copy_from_slice(&0i32.to_le_bytes());
+                    }
+                    self.mouse_buttons
+                }
+            }
             SYS_ARGS => {
                 let bytes = self.args.as_bytes();
                 let n = bytes.len().min(b as usize);

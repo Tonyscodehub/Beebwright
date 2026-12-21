@@ -324,6 +324,20 @@ void I_GetEvent(void)
     }
 
 
+    // Beebwright: mouse movement and buttons from the host
+    {
+        extern int DG_GetMouse(int *buttons, int *dx, int *dy);
+        int buttons, dx, dy;
+        if (DG_GetMouse(&buttons, &dx, &dy))
+        {
+            event.type = ev_mouse;
+            event.data1 = buttons;
+            event.data2 = dx;
+            event.data3 = dy;
+            D_PostEvent(&event);
+        }
+    }
+
                 /*
             case SDL_MOUSEMOTION:
                 event.type = ev_mouse;
