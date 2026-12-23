@@ -9,9 +9,9 @@ Just run `beebwright.exe`. No installation and no DLLs are needed.
 
 ## Download
 
-**[Download Beebwright for Windows (Beebwright.zip)](https://github.com/Tonyscodehub/Beebwright/releases/latest/download/Beebwright.zip)**
+**[Download Beebwright 1.3 for Windows (Beebwright.zip, 2.4 MB)](https://github.com/Tonyscodehub/Beebwright/raw/main/download/Beebwright.zip)**
 
-Unzip it anywhere and run `beebwright.exe`. The zip has the emulator, the `disc` folder with the demos and `DOOM.ELF`, this README, and the source. Every version is on the [Releases](https://github.com/Tonyscodehub/Beebwright/releases) page.
+Unzip it anywhere and run `beebwright.exe`. The zip has the emulator, the `disc` folder with the demos and `DOOM.ELF`, this README, and the source.
 
 ![Beebwright](https://raw.githubusercontent.com/Tonyscodehub/Beebwright/main/Beebwright01.png)
 
