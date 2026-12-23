@@ -15,7 +15,7 @@ use crate::modern::{Modern, WrchAction};
 use crate::sound::{bbc_pitch_to_hz, parse_mml, Note, SoundMode, VoiceSettings, Wave};
 use crate::video::{GfxMode, PaletteMode};
 
-pub const VERSION: &str = "1.20";
+pub const VERSION: &str = "1.30";
 
 const T_OUT: u8 = 0;
 const T_SERVICE: u8 = 1;

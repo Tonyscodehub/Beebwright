@@ -1,4 +1,4 @@
-# Beebwright 1.2 – a modernised BBC Micro for Windows
+# Beebwright 1.3 – a modernised BBC Micro for Windows
 
 Beebwright is a BBC Model B emulator (native 64-bit Windows) that runs the real Acorn MOS 1.20 and BASIC II unmodified, so existing software behaves as it did in 1982. On top of that it adds two things:
 
@@ -6,6 +6,14 @@ Beebwright is a BBC Model B emulator (native 64-bit Windows) that runs the real 
 2. **Beebwright Modern**, a sideways ROM that extends the original MOS with true-colour hi-res screen modes, a 16-voice stereo synth, 64-bit maths, and a filing system for disc images and a Windows folder.
 
 Just run `beebwright.exe`. No installation and no DLLs are needed.
+
+## Download
+
+**[Download Beebwright for Windows (Beebwright.zip)](https://github.com/Tonyscodehub/Beebwright/releases/latest/download/Beebwright.zip)**
+
+Unzip it anywhere and run `beebwright.exe`. The zip has the emulator, the `disc` folder with the demos and `DOOM.ELF`, this README, and the source. Every version is on the [Releases](https://github.com/Tonyscodehub/Beebwright/releases) page.
+
+![Beebwright](https://raw.githubusercontent.com/Tonyscodehub/Beebwright/main/Beebwright01.png)
 
 ## Building
 
